@@ -318,15 +318,17 @@ fn budget_schema() -> Value {
             },
             "prepayments": {
                 "type": "array", "maxItems": 10,
-                "description": "The envelope goes into the loan at the end of the given calendar months (1-12), and at once when it covers the balance; once the loan is repaid, the rest returns to the free money. effect: payment — reducir cuota, term — reducir plazo.",
+                "description": "Part of the envelope goes into the loan at the end of the given calendar months (1-12): mode percent — amount is a share of the envelope (0-1, 1 — all of it), and the whole balance is repaid at once when the envelope covers it; mode fixed — amount in euros, or what the envelope holds if less, only in those months. Once the loan is repaid, the rest returns to the free money. effect: payment — reducir cuota, term — reducir plazo.",
                 "items": {
                     "type": "object",
                     "properties": {
                         "envelopeId": id, "loanId": id,
                         "months": { "type": "array", "maxItems": 12, "items": { "type": "integer", "minimum": 1, "maximum": 12 } },
-                        "effect": { "enum": ["term", "payment"] }
+                        "effect": { "enum": ["term", "payment"] },
+                        "mode": { "enum": ["percent", "fixed"] },
+                        "amount": { "type": "number", "minimum": 0 }
                     },
-                    "required": ["envelopeId", "loanId", "months", "effect"],
+                    "required": ["envelopeId", "loanId", "months", "effect", "mode", "amount"],
                     "additionalProperties": false
                 }
             }
