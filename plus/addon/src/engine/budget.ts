@@ -6,7 +6,7 @@
 //   5. one-time expenses with an envelope are paid from it — after the month's deposit, as money
 //      is moved at the start of a month and spent during it; what the envelope lacks comes from
 //      what the queue left. The rest is unallocated (negative — a shortfall);
-//   6. prepayment envelopes are swept into their loans.
+//   6. prepayment envelopes pay into their loans.
 import { addMonths, type Budget, type BudgetLine } from '../model/budget';
 import { annuityMonthly, monthsToRepay, type Loan } from './real-estate';
 
@@ -124,8 +124,11 @@ export function runBudget(b: Budget): BudgetMonth[] {
       const l = loans[p.loanId];
       const have = balances[p.envelopeId];
       if (l.balance <= EPS || have <= EPS) continue;
-      if (!p.months.includes(calendarMonth) && have < l.balance - EPS) continue;
-      const amount = Math.min(have, l.balance);
+      const covers = p.mode === 'percent' && have >= l.balance - EPS;
+      if (!covers && !p.months.includes(calendarMonth)) continue;
+      const planned = covers ? l.balance : p.mode === 'fixed' ? p.amount : have * p.amount;
+      const amount = Math.min(have, l.balance, planned);
+      if (amount <= EPS) continue;
       // A bank recomputes reducir cuota over the whole number of payments left.
       const left = Math.ceil(monthsToRepay(l.balance, l.rate, l.monthlyPayment) - EPS);
       l.balance -= amount;

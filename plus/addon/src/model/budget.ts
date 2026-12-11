@@ -70,15 +70,19 @@ export const BudgetStepSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * The envelope is swept into the loan at the end of the given months (1–12), and at once when it
- * covers the balance. term — reducir plazo, payment — reducir cuota. Once the loan is repaid,
- * what is left in the envelope returns to the next month's free money.
+ * Part of the envelope goes into the loan at the end of the given months (1–12): percent — a share
+ * of the envelope (amount 0…1, 1 — all of it), and the whole balance at once when the envelope
+ * covers it; fixed — amount euros, or what the envelope holds if less. term — reducir plazo,
+ * payment — reducir cuota. Once the loan is repaid, what is left in the envelope returns to the
+ * next month's free money.
  */
 export const PrepaymentSchema = z.object({
   envelopeId: id,
   loanId: id,
   months: z.array(z.number().int().min(1).max(12)).max(12),
   effect: z.enum(['term', 'payment']),
+  mode: z.enum(['percent', 'fixed']).default('percent'),
+  amount: money.default(1),
 });
 
 export const BudgetSchema = z
@@ -114,6 +118,7 @@ export const BudgetSchema = z
     b.prepayments.forEach((p, i) => {
       check(envelopes.has(p.envelopeId), ['prepayments', i, 'envelopeId'], 'Unknown envelope');
       check(loans.has(p.loanId), ['prepayments', i, 'loanId'], 'Unknown loan');
+      check(p.mode !== 'percent' || p.amount <= 1, ['prepayments', i, 'amount'], 'A share is at most 1');
     });
   });
 

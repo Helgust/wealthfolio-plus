@@ -622,7 +622,7 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
   return (
     <Section
       title="Prepayments"
-      hint="The envelope goes into the loan at the end of the chosen months, and at once when it covers the balance. Once the loan is repaid, what is left returns to the free money."
+      hint="A share of the envelope or a fixed amount goes into the loan at the end of the chosen months. With a share, the whole balance goes at once when the envelope covers it. Once the loan is repaid, what is left returns to the free money."
       onAdd={
         canAdd
           ? () =>
@@ -633,6 +633,8 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
                   loanId: loans[0][0],
                   months: [3, 6, 9, 12],
                   effect: 'payment',
+                  mode: 'percent',
+                  amount: 1,
                 },
               ])
           : undefined
@@ -640,7 +642,7 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
     >
       {list.map((p, i) => (
         <div key={i} className="space-y-2">
-          <div className="grid items-end gap-2" style={{ gridTemplateColumns: '1fr 1fr 1.4fr auto' }}>
+          <div className="grid items-end gap-2" style={{ gridTemplateColumns: '1fr 1fr 1fr 1fr 1.4fr auto' }}>
             <Field label="From envelope">
               <Choice
                 value={p.envelopeId}
@@ -650,6 +652,29 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
             </Field>
             <Field label="Into loan">
               <Choice value={p.loanId} options={loans} onChange={(v) => setList(replace(list, i, { loanId: v }))} />
+            </Field>
+            <Field label="Repay">
+              <Choice
+                value={p.mode}
+                options={[
+                  ['percent', 'Share of envelope'],
+                  ['fixed', 'Fixed amount'],
+                ]}
+                onChange={(v) =>
+                  setList(replace(list, i, v === 'fixed' ? { mode: 'fixed', amount: 0 } : { mode: 'percent', amount: 1 }))
+                }
+              />
+            </Field>
+            <Field label={p.mode === 'fixed' ? 'Amount' : 'Share, %'}>
+              {p.mode === 'fixed' ? (
+                <NumberInput
+                  value={p.amount}
+                  step={100}
+                  onChange={(v) => setList(replace(list, i, { amount: v ?? 0 }))}
+                />
+              ) : (
+                <PercentInput value={p.amount} onChange={(v) => setList(replace(list, i, { amount: v }))} />
+              )}
             </Field>
             <Field label="Effect">
               <Choice

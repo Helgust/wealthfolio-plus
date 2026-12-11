@@ -27,7 +27,9 @@ function budget(overrides: Partial<Budget> = {}): Budget {
       { kind: 'fill', envelopeId: 'safety', target: 10_000 },
       { kind: 'rest', envelopeId: 'long', whileLoan: null },
     ],
-    prepayments: [{ envelopeId: 'prepay', loanId: 'car', months: [3, 6, 9, 12], effect: 'payment' }],
+    prepayments: [
+      { envelopeId: 'prepay', loanId: 'car', months: [3, 6, 9, 12], effect: 'payment', mode: 'percent', amount: 1 },
+    ],
     ...overrides,
   };
 }
@@ -73,6 +75,24 @@ describe('runBudget', () => {
     expect(dec.loans.car.payment).toBeCloseTo(annuityMonthly(beforePrepay - 3_600, 0.06, months), 9);
   });
 
+  it.each([
+    ['fixed', 1_000, 1_000],
+    ['percent', 0.25, 900],
+  ] as const)('pays a %s part of the envelope and keeps the rest', (mode, amount, paid) => {
+    const b = budget({ months: 2 });
+    const rows = runBudget({
+      ...b,
+      loans: [{ ...b.loans[0], balance: 20_000, payment: 500 }],
+      prepayments: [{ ...b.prepayments[0], effect: 'term', mode, amount }],
+    });
+    const dec = row(rows, '2026-12');
+    const beforePrepay = 19_600 * (1 + 0.005) - 500;
+    expect(dec.prepaid.prepay).toBeCloseTo(paid, 9);
+    expect(dec.balances.prepay).toBeCloseTo(3_600 - paid, 9);
+    expect(dec.loans.car.balance).toBeCloseTo(beforePrepay - paid, 9);
+    expect(dec.loans.car.payment).toBe(500);
+  });
+
   it('repays at once when the envelope covers the balance, before the sweep month', () => {
     const rows = runBudget(budget());
     // November: 2 000 in the envelope, 5 730 owed. December sweeps 4 000 (a sweep month).
@@ -81,6 +101,29 @@ describe('runBudget', () => {
     expect(repaid.month).toBe('2027-01');
     expect(sum(repaid.prepaid)).toBeGreaterThan(0);
     expect(repaid.loans.car.payment).toBe(0);
+  });
+
+  it('pays a fixed amount only in the given months, even when the envelope covers the balance', () => {
+    const b = budget({ months: 6 });
+    const rows = runBudget({ ...b, prepayments: [{ ...b.prepayments[0], mode: 'fixed', amount: 1_000 }] });
+    // January: the envelope covers the balance, but it is not a sweep month.
+    expect(row(rows, '2027-01').prepaid.prepay).toBeUndefined();
+    const mar = row(rows, '2027-03');
+    expect(mar.prepaid.prepay).toBeCloseTo(1_000, 9);
+    expect(mar.balances.prepay).toBeGreaterThan(0);
+  });
+
+  it('closes the loan when the fixed amount exceeds the balance and keeps the rest', () => {
+    const b = budget({ months: 2 });
+    const rows = runBudget({
+      ...b,
+      loans: [{ ...b.loans[0], balance: 1_000 }],
+      prepayments: [{ ...b.prepayments[0], mode: 'fixed', amount: 5_000 }],
+    });
+    const dec = row(rows, '2026-12');
+    expect(dec.loans.car.balance).toBe(0);
+    expect(dec.prepaid.prepay + dec.balances.prepay).toBeCloseTo(row(rows, '2026-11').balances.prepay + dec.deposits.prepay, 9);
+    expect(dec.balances.prepay).toBeGreaterThan(0);
   });
 
   it('returns the envelope to the free money the month after the loan is repaid', () => {
@@ -166,6 +209,19 @@ describe('BudgetSchema', () => {
       'steps.0.whileLoan',
       'prepayments.0.loanId',
     ]);
+  });
+
+  it('reads a prepayment without a mode as the whole envelope', () => {
+    const b = budget();
+    const old = { ...b, prepayments: [{ envelopeId: 'prepay', loanId: 'car', months: [3], effect: 'term' }] };
+    expect(BudgetSchema.parse(old).prepayments[0]).toMatchObject({ mode: 'percent', amount: 1 });
+  });
+
+  it('rejects a share above 1', () => {
+    const b = budget();
+    const bad = { ...b, prepayments: [{ ...b.prepayments[0], amount: 50 }] };
+    const r = BudgetSchema.safeParse(bad);
+    expect(r.error!.issues.map((i) => i.path.join('.'))).toEqual(['prepayments.0.amount']);
   });
 
   it('rejects a bad month', () => {
