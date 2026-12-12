@@ -38,6 +38,7 @@ const EPS = 1e-6;
 
 const lineInMonth = (l: BudgetLine, m: string) =>
   (l.from === null || l.from <= m) && (l.to === null || m < l.to) ? l.amount : 0;
+const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5));
 
 export function runBudget(b: Budget): BudgetMonth[] {
   const balances: Record<string, number> = Object.fromEntries(b.envelopes.map((e) => [e.id, e.balance]));
@@ -58,7 +59,6 @@ export function runBudget(b: Budget): BudgetMonth[] {
 
   for (let i = 0; i < b.months; i++) {
     const m = addMonths(b.start, i);
-    const calendarMonth = Number(m.slice(5));
     const open = (loanId: string | null) => loanId === null || loans[loanId].balance > EPS;
     const deposits: Record<string, number> = {};
     const withdrawn: Record<string, number> = {};
@@ -123,9 +123,10 @@ export function runBudget(b: Budget): BudgetMonth[] {
     for (const p of b.prepayments) {
       const l = loans[p.loanId];
       const have = balances[p.envelopeId];
-      if (l.balance <= EPS || have <= EPS) continue;
+      const last = p.every === null ? p.from : p.to;
+      if (l.balance <= EPS || have <= EPS || m < p.from || (last !== null && m > last)) continue;
       const covers = p.mode === 'percent' && have >= l.balance - EPS;
-      if (!covers && !p.months.includes(calendarMonth)) continue;
+      if (!covers && (monthIndex(m) - monthIndex(p.from)) % (p.every ?? 1) !== 0) continue;
       const planned = covers ? l.balance : p.mode === 'fixed' ? p.amount : have * p.amount;
       const amount = Math.min(have, l.balance, planned);
       if (amount <= EPS) continue;

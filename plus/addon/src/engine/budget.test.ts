@@ -28,7 +28,7 @@ function budget(overrides: Partial<Budget> = {}): Budget {
       { kind: 'rest', envelopeId: 'long', whileLoan: null },
     ],
     prepayments: [
-      { envelopeId: 'prepay', loanId: 'car', months: [3, 6, 9, 12], effect: 'payment', mode: 'percent', amount: 1 },
+      { envelopeId: 'prepay', loanId: 'car', from: '2026-12', every: 3, to: null, effect: 'payment', mode: 'percent', amount: 1 },
     ],
     ...overrides,
   };
@@ -111,6 +111,22 @@ describe('runBudget', () => {
     const mar = row(rows, '2027-03');
     expect(mar.prepaid.prepay).toBeCloseTo(1_000, 9);
     expect(mar.balances.prepay).toBeGreaterThan(0);
+  });
+
+  it('pays a one-off prepayment only in its month, even when the envelope covers the balance earlier', () => {
+    const b = budget({ months: 12 });
+    const rows = runBudget({ ...b, prepayments: [{ ...b.prepayments[0], amount: 0.5, every: null, from: '2027-06' }] });
+    expect(rows.filter((r) => r.prepaid.prepay).map((r) => r.month)).toEqual(['2027-06']);
+    expectBalanced(b, rows);
+  });
+
+  it('repeats from the first month through the last one', () => {
+    const b = budget({ months: 12 });
+    const rows = runBudget({
+      ...b,
+      prepayments: [{ ...b.prepayments[0], mode: 'fixed', amount: 500, every: 1, from: '2027-02', to: '2027-04' }],
+    });
+    expect(rows.filter((r) => r.prepaid.prepay).map((r) => r.month)).toEqual(['2027-02', '2027-03', '2027-04']);
   });
 
   it('closes the loan when the fixed amount exceeds the balance and keeps the rest', () => {
@@ -215,6 +231,23 @@ describe('BudgetSchema', () => {
     const b = budget();
     const old = { ...b, prepayments: [{ envelopeId: 'prepay', loanId: 'car', months: [3], effect: 'term' }] };
     expect(BudgetSchema.parse(old).prepayments[0]).toMatchObject({ mode: 'percent', amount: 1 });
+  });
+
+  it('schedules a prepayment saved with calendar months from the first of them in the budget', () => {
+    const b = budget();
+    const saved = (months: number[]) => ({ envelopeId: 'prepay', loanId: 'car', months, effect: 'term' });
+    const parsed = BudgetSchema.parse({ ...b, prepayments: [saved([3, 6, 9, 12]), saved([3]), saved([3, 12])] });
+    expect(parsed.prepayments.map(({ from, every, to }) => ({ from, every, to }))).toEqual([
+      { from: '2026-12', every: 3, to: null },
+      { from: '2027-03', every: 12, to: null },
+      { from: '2026-12', every: 3, to: null },
+    ]);
+  });
+
+  it('rejects a prepayment that ends before it starts', () => {
+    const b = budget();
+    const bad = { ...b, prepayments: [{ ...b.prepayments[0], from: '2027-06', to: '2027-03' }] };
+    expect(BudgetSchema.safeParse(bad).error!.issues.map((i) => i.path.join('.'))).toEqual(['prepayments.0.to']);
   });
 
   it('rejects a share above 1', () => {

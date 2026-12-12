@@ -14,8 +14,6 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-  ToggleGroup,
-  ToggleGroupItem,
 } from '@wealthfolio/ui';
 import { Select } from './select';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
@@ -36,7 +34,6 @@ import {
 import { Field, NumberInput, PercentInput } from './form-fields';
 
 const NONE = 'none';
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 /** A Wealthfolio goal a fill step can take its target from */
@@ -618,6 +615,12 @@ function StepsSection({ draft, set, goals }: SectionProps & { goals: GoalOption[
   );
 }
 
+const ONCE = 'once';
+const REPEAT_OPTIONS: [string, string][] = [
+  [ONCE, 'Once'],
+  ...[1, 2, 3, 4, 6, 12].map((n): [string, string] => [String(n), n === 1 ? 'Every month' : `Every ${n} months`]),
+];
+
 function PrepaymentsSection({ draft, set }: SectionProps) {
   const list = draft.prepayments;
   const setList = (next: Prepayment[]) => set({ prepayments: next });
@@ -627,7 +630,7 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
   return (
     <Section
       title="Prepayments"
-      hint="A share of the envelope or a fixed amount goes into the loan at the end of the chosen months. With a share, the whole balance goes at once when the envelope covers it. Once the loan is repaid, what is left returns to the free money."
+      hint="A share of the envelope or a fixed amount goes into the loan at the end of the month: once, or every few months from the first month through the last one (empty — to the end of the budget). With a share, the whole balance goes at once when the envelope covers it. Once the loan is repaid, what is left returns to the free money."
       onAdd={
         canAdd
           ? () =>
@@ -636,7 +639,9 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
                 {
                   envelopeId: envelopes[0][0],
                   loanId: loans[0][0],
-                  months: [3, 6, 9, 12],
+                  from: draft.start,
+                  every: 3,
+                  to: null,
                   effect: 'payment',
                   mode: 'percent',
                   amount: 1,
@@ -693,19 +698,23 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
             </Field>
             <RemoveButton onClick={() => setList(without(list, i))} />
           </div>
-          <ToggleGroup
-            multiple
-            variant="outline"
-            size="sm"
-            value={p.months.map(String)}
-            onValueChange={(v) => setList(replace(list, i, { months: v.map(Number).sort((a, b) => a - b) }))}
-          >
-            {MONTH_NAMES.map((m, k) => (
-              <ToggleGroupItem key={m} value={String(k + 1)}>
-                {m}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <div className="grid items-end gap-2" style={cols(1, 1, 1, 1, 1.4)}>
+            <Field label="Repeat">
+              <Choice
+                value={p.every === null ? ONCE : String(p.every)}
+                options={REPEAT_OPTIONS}
+                onChange={(v) => setList(replace(list, i, { every: v === ONCE ? null : Number(v) }))}
+              />
+            </Field>
+            <Field label={p.every === null ? 'Month' : 'First month'}>
+              <MonthInput value={p.from} onChange={(v) => v && setList(replace(list, i, { from: v }))} />
+            </Field>
+            {p.every !== null && (
+              <Field label="Last month">
+                <MonthInput value={p.to} onChange={(v) => setList(replace(list, i, { to: v }))} />
+              </Field>
+            )}
+          </div>
         </div>
       ))}
     </Section>
