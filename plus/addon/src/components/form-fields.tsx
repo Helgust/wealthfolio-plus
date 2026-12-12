@@ -6,8 +6,10 @@ import { MONTH_NAMES } from '../lib/format';
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
+    <div className="min-w-0 space-y-1">
+      <Label className="block truncate text-xs" title={label}>
+        {label}
+      </Label>
       {children}
     </div>
   );

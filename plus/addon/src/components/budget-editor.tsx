@@ -63,7 +63,7 @@ interface Props {
 export function BudgetEditor({ budget, open, onClose, ...rest }: Props) {
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="overflow-y-auto" style={{ width: 720, maxWidth: 720 }}>
+      <SheetContent side="right" className="overflow-y-auto" style={{ width: 880, maxWidth: '95vw' }}>
         <SheetHeader>
           <SheetTitle>Edit budget</SheetTitle>
           <SheetDescription>Net euros per month. Months are YYYY-MM; an empty “to” — until the end.</SheetDescription>
@@ -220,6 +220,11 @@ function Choice({
 const replace = <T,>(list: T[], i: number, patch: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...patch } : x));
 const without = <T,>(list: T[], i: number) => list.filter((_, j) => j !== i);
 
+// minmax(0, …) lets a column shrink below its content, so long names truncate instead of widening the row.
+const cols = (...fr: number[]) => ({
+  gridTemplateColumns: `${fr.map((x) => `minmax(0, ${x}fr)`).join(' ')} auto`,
+});
+
 function GeneralSection({ draft, set }: SectionProps) {
   return (
     <section className="grid grid-cols-3 gap-3">
@@ -299,7 +304,7 @@ function LinesSection({ title, field, draft, set }: SectionProps & { title: stri
       }
     >
       {lines.map((l, i) => (
-        <div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: '2fr 1fr 1fr 1fr auto' }}>
+        <div key={i} className="grid items-end gap-2" style={cols(2, 1, 1, 1)}>
           <Field label="Name">
             <Input value={l.name} onChange={(e) => setLines(replace(lines, i, { name: e.target.value }))} />
           </Field>
@@ -347,7 +352,7 @@ function EnvelopesSection({
       {envelopes.map((e, i) => {
         const account = portfolio.accounts.find((a) => a.id === e.accountId);
         return (
-          <div key={e.id} className="grid items-end gap-2" style={{ gridTemplateColumns: '2fr 1fr 2fr auto' }}>
+          <div key={e.id} className="grid items-end gap-2" style={cols(2, 1, 2)}>
             <Field label="Name">
               <Input value={e.name} onChange={(ev) => setEnvelopes(replace(envelopes, i, { name: ev.target.value }))} />
             </Field>
@@ -416,7 +421,7 @@ function LoansSection({
         const months = monthsToRepay(l.balance, l.rate, l.payment);
         return (
           <div key={l.id} className="space-y-1">
-            <div className="grid items-end gap-2" style={{ gridTemplateColumns: '2fr 1fr 1fr 1fr 2fr auto' }}>
+            <div className="grid items-end gap-2" style={cols(2, 1, 1, 1, 2)}>
               <Field label="Name">
                 <Input value={l.name} onChange={(e) => setLoans(replace(loans, i, { name: e.target.value }))} />
               </Field>
@@ -512,7 +517,7 @@ function StepsSection({ draft, set, goals }: SectionProps & { goals: GoalOption[
     >
       {!draft.envelopes.length && <p className="text-muted-foreground text-xs">Add an envelope first.</p>}
       {steps.map((s, i) => (
-        <div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: '1.3fr 1.5fr 1fr 1fr 1.6fr auto' }}>
+        <div key={i} className="grid items-end gap-2" style={cols(1.3, 1.5, 1, 1, 1.6)}>
           <Field label={`${i + 1}. Step`}>
             <Choice
               value={s.kind}
@@ -642,7 +647,7 @@ function PrepaymentsSection({ draft, set }: SectionProps) {
     >
       {list.map((p, i) => (
         <div key={i} className="space-y-2">
-          <div className="grid items-end gap-2" style={{ gridTemplateColumns: '1fr 1fr 1fr 1fr 1.4fr auto' }}>
+          <div className="grid items-end gap-2" style={cols(1, 1, 1, 1, 1.4)}>
             <Field label="From envelope">
               <Choice
                 value={p.envelopeId}
@@ -723,7 +728,7 @@ function OneTimeSection({ draft, set }: SectionProps) {
       }
     >
       {items.map((o, i) => (
-        <div key={i} className="grid items-end gap-2" style={{ gridTemplateColumns: '2fr 1fr 1fr 1fr 1.4fr auto' }}>
+        <div key={i} className="grid items-end gap-2" style={cols(2, 1, 1, 1, 1.4)}>
           <Field label="Name">
             <Input value={o.name} onChange={(e) => setItems(replace(items, i, { name: e.target.value }))} />
           </Field>
